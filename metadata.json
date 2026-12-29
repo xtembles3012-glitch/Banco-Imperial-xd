@@ -1,0 +1,6 @@
+{
+  "name": "BankEmpire",
+  "description": "Aplicación bancaria retro estilo BIOS para gestionar cuentas, consultar balances y transferir fondos.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

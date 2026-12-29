@@ -1,0 +1,766 @@
+{
+  "entities": {
+    "EmpireAccount": {
+      "title": "EmpireAccount",
+      "description": "Cuenta principal de un estudiante dentro del centro bancario BankEmpire.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "accountCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 16,
+          "pattern": "^BE-[A-Z0-9]{4,12}$"
+        },
+        "balanceCents": {
+          "type": "integer"
+        },
+        "lastTxId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "frozen": {
+          "type": "boolean"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "age": {
+          "type": "integer"
+        },
+        "gender": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "privacyAccepted": {
+          "type": "boolean"
+        },
+        "privacyAcceptedAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "privacyVersion": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "email",
+        "accountCode",
+        "balanceCents",
+        "lastTxId",
+        "frozen",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DirectoryEntry": {
+      "title": "DirectoryEntry",
+      "description": "Índice mínimo sin datos privados para localizar un destinatario por código BE-XXXX.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "accountCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 16,
+          "pattern": "^BE-[A-Z0-9]{4,12}$"
+        }
+      },
+      "required": ["ownerId", "displayName", "accountCode"]
+    },
+    "StoreItem": {
+      "title": "StoreItem",
+      "description": "Artículo o producto publicado por Dirección o por un usuario con fotografía real verificada y compra en Imperial Dollars.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 180
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "priceCents": {
+          "type": "integer"
+        },
+        "stock": {
+          "type": "integer"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "lastOrderId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "sellerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sellerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "sellerAccountCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 16,
+          "pattern": "^BE-[A-Z0-9]{4,12}$"
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "imageDataUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 140000
+        },
+        "imageSource": {
+          "type": "string",
+          "enum": ["camera", "upload", "url", "none"]
+        },
+        "imageVerified": {
+          "type": "boolean"
+        },
+        "imageVerificationStatus": {
+          "type": "string",
+          "enum": ["verified", "review", "rejected"]
+        },
+        "imageVerificationNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 180
+        },
+        "imageSha256": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "category",
+        "priceCents",
+        "stock",
+        "available",
+        "lastOrderId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StoreOrder": {
+      "title": "StoreOrder",
+      "description": "Comprobante de compra realizada por un estudiante en la tienda BankEmpire.",
+      "type": "object",
+      "properties": {
+        "buyerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "buyerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "buyerAccountCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 16
+        },
+        "sellerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sellerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "itemTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "quantity": {
+          "type": "integer"
+        },
+        "totalCents": {
+          "type": "integer"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "delivered"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "buyerId",
+        "buyerName",
+        "buyerAccountCode",
+        "itemId",
+        "itemTitle",
+        "quantity",
+        "totalCents",
+        "note",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EmpireLedgerEntry": {
+      "title": "EmpireLedgerEntry",
+      "description": "Registro contable inmutable de emisiones, cobros, pagos entre estudiantes y compras en tienda.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["mint", "debit", "payment", "card_payment", "purchase", "redeem"]
+        },
+        "fromUserId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "fromLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "toUserId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "toLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "participants": {
+          "type": "array",
+          "description": "Lista acotada de 2 UIDs participantes para consultas seguras."
+        },
+        "amountCents": {
+          "type": "integer"
+        },
+        "concept": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "kind",
+        "fromUserId",
+        "fromLabel",
+        "toUserId",
+        "toLabel",
+        "participants",
+        "amountCents",
+        "concept",
+        "createdAt"
+      ]
+    },
+    "AdminSecurityConfig": {
+      "title": "AdminSecurityConfig",
+      "description": "Hash PBKDF2-SHA256 con sal de la llave larga de segunda capa para abrir el Panel de Dirección.",
+      "type": "object",
+      "properties": {
+        "saltB64": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 64
+        },
+        "hashB64": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 88
+        },
+        "iterations": {
+          "type": "integer"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["saltB64", "hashB64", "iterations", "updatedBy", "updatedAt"]
+    },
+    "DigitalBanknote": {
+      "title": "DigitalBanknote",
+      "description": "Billete digital Edólar (Dólar Imperial) emitido por Dirección con código único aleatorio renovable cada 3 días para otras cuentas (una vez por cuenta).",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 24,
+          "pattern": "^ED-(1|5|10|20|50|100)-[A-Z0-9]{8}-[A-Z0-9]{4}$"
+        },
+        "denomination": {
+          "type": "integer"
+        },
+        "denominationCents": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "redeemed", "discontinued", "damaged"]
+        },
+        "mintedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "redeemedBy": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "redeemedByName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "redeemedTxId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "redeemedAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "printed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "denomination",
+        "denominationCents",
+        "status",
+        "mintedBy",
+        "note",
+        "redeemedBy",
+        "redeemedByName",
+        "redeemedTxId",
+        "createdAt",
+        "redeemedAt"
+      ]
+    },
+    "BanknoteClaim": {
+      "title": "BanknoteClaim",
+      "description": "Registro inmutable por cuenta que impide reclamar el mismo código más de una vez en la misma cuenta incluso después de la renovación de 3 días.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 24,
+          "pattern": "^ED-(1|5|10|20|50|100)-[A-Z0-9]{8}-[A-Z0-9]{4}$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "txId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "claimedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["code", "userId", "txId", "claimedAt"]
+    },
+    "CardConfig": {
+      "title": "CardConfig",
+      "description": "Configuración y token secreto privado de la tarjeta Empire QR para autorizar cobros presenciales.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "accountCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 16,
+          "pattern": "^BE-[A-Z0-9]{4,12}$"
+        },
+        "cardToken": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9]{16,32}$"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "adminFrozen": {
+          "type": "boolean"
+        },
+        "maxChargeCents": {
+          "type": "integer"
+        },
+        "lastCopyAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "copyCount": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "accountCode",
+        "cardToken",
+        "enabled",
+        "maxChargeCents",
+        "updatedAt"
+      ]
+    },
+    "CardCharge": {
+      "title": "CardCharge",
+      "description": "Comprobante de escritura única para validar el token secreto durante un cobro con tarjeta QR sin exponerlo.",
+      "type": "object",
+      "properties": {
+        "txId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "payerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "payeeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "amountCents": {
+          "type": "integer"
+        },
+        "cardToken": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9]{16,32}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "txId",
+        "payerId",
+        "payeeId",
+        "amountCents",
+        "cardToken",
+        "createdAt"
+      ]
+    },
+    "StoreChat": {
+      "title": "StoreChat",
+      "description": "Conversación privada entre dos usuarios verificados de la tienda con bloqueo y moderación.",
+      "type": "object",
+      "properties": {
+        "participants": {
+          "type": "array"
+        },
+        "userAId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userAName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "userACode": { "type": "string", "minLength": 6, "maxLength": 16 },
+        "userBId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userBName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "userBCode": { "type": "string", "minLength": 6, "maxLength": 16 },
+        "itemId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "itemTitle": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "lastMessagePreview": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "lastSenderId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "lastMessageAt": { "type": ["string", "null"], "format": "date-time" },
+        "blockedBy": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "participants",
+        "userAId",
+        "userAName",
+        "userACode",
+        "userBId",
+        "userBName",
+        "userBCode",
+        "itemId",
+        "itemTitle",
+        "lastMessagePreview",
+        "lastSenderId",
+        "lastMessageAt",
+        "blockedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StoreChatMessage": {
+      "title": "StoreChatMessage",
+      "description": "Mensaje individual dentro de un chat seguro de la tienda.",
+      "type": "object",
+      "properties": {
+        "chatId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "senderCode": { "type": "string", "minLength": 6, "maxLength": 16 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "safetyFlag": { "type": "string", "enum": ["clean", "flagged"] },
+        "deletedByAdmin": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "chatId",
+        "senderId",
+        "senderName",
+        "senderCode",
+        "text",
+        "safetyFlag",
+        "deletedByAdmin",
+        "createdAt"
+      ]
+    },
+    "ChatReport": {
+      "title": "ChatReport",
+      "description": "Reporte de seguridad enviado por un usuario para revisión de Dirección.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reporterName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "reportedUserId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reportedUserName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "chatId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "messageId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "messageExcerpt": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "reason": {
+          "type": "string",
+          "enum": ["acoso", "lenguaje_ofensivo", "estafa_o_dinero_real", "datos_personales", "spam", "otro"]
+        },
+        "details": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "status": { "type": "string", "enum": ["open", "reviewed", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "reporterId",
+        "reporterName",
+        "reportedUserId",
+        "reportedUserName",
+        "chatId",
+        "messageId",
+        "messageExcerpt",
+        "reason",
+        "details",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AppUiSettings": {
+      "title": "AppUiSettings",
+      "description": "Configuración global no sensible de la interfaz activa (App de banco v3.0.0 o BIOS clásica), administrada únicamente por Dirección.",
+      "type": "object",
+      "properties": {
+        "uiMode": {
+          "type": "string",
+          "enum": ["bank_v3", "bios_classic"]
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uiMode", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/empireAccounts/{userId}": {
+      "schema": { "$ref": "#/entities/EmpireAccount" },
+      "description": "Cuenta Empire principal de cada estudiante."
+    },
+    "/directory/{accountCode}": {
+      "schema": { "$ref": "#/entities/DirectoryEntry" },
+      "description": "Directorio mínimo por código BE-XXXX para pagos entre estudiantes."
+    },
+    "/storeItems/{itemId}": {
+      "schema": { "$ref": "#/entities/StoreItem" },
+      "description": "Catálogo de productos y recompensas comprables con Empire."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/StoreOrder" },
+      "description": "Pedidos de compra de los estudiantes en la tienda."
+    },
+    "/empireLedger/{txId}": {
+      "schema": { "$ref": "#/entities/EmpireLedgerEntry" },
+      "description": "Libro mayor inmutable de movimientos en BankEmpire."
+    },
+    "/adminSecurity/{docId}": {
+      "schema": { "$ref": "#/entities/AdminSecurityConfig" },
+      "description": "Configuración privada (hash PBKDF2) de la llave de Dirección."
+    },
+    "/banknotes/{code}": {
+      "schema": { "$ref": "#/entities/DigitalBanknote" },
+      "description": "Billetes digitales Edólar con código único renovables cada 3 días para distintas cuentas."
+    },
+    "/banknotes/{code}/claims/{userId}": {
+      "schema": { "$ref": "#/entities/BanknoteClaim" },
+      "description": "Comprobante inmutable de canje por cuenta para impedir dobles reclamos del mismo código en la misma cuenta."
+    },
+    "/cardConfigs/{userId}": {
+      "schema": { "$ref": "#/entities/CardConfig" },
+      "description": "Token secreto, estado y límite por cobro de la tarjeta Empire QR (solo lectura por titular/admin)."
+    },
+    "/cardCharges/{txId}": {
+      "schema": { "$ref": "#/entities/CardCharge" },
+      "description": "Prueba de escritura única para validar cobros con tarjeta QR de forma atómica sin lectura pública."
+    },
+    "/storeChats/{chatId}": {
+      "schema": { "$ref": "#/entities/StoreChat" },
+      "description": "Chats privados seguros entre compradores y vendedores de la tienda."
+    },
+    "/storeChats/{chatId}/messages/{msgId}": {
+      "schema": { "$ref": "#/entities/StoreChatMessage" },
+      "description": "Mensajes de cada chat privado seguro."
+    },
+    "/chatReports/{reportId}": {
+      "schema": { "$ref": "#/entities/ChatReport" },
+      "description": "Reportes de moderación enviados a Dirección."
+    },
+    "/appSettings/{docId}": {
+      "schema": { "$ref": "#/entities/AppUiSettings" },
+      "description": "Configuración global de interfaz (uiMode) modificable solo por administradores."
+    }
+  }
+}

@@ -1,0 +1,1523 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCode(code) {
+      return code is string && code.size() >= 6 && code.size() <= 16 && code.matches('^BE-[A-Z0-9]{4,12}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser()
+        && (
+          request.auth.token.email in [
+            'xtemblezx@gmail.com',
+            'lesviemperatriz@gmail.com',
+            'xtembles3012@gmail.com'
+          ]
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    function accountPath(uid) {
+      return /databases/$(database)/documents/empireAccounts/$(uid);
+    }
+
+    function ledgerPath(txId) {
+      return /databases/$(database)/documents/empireLedger/$(txId);
+    }
+
+    function itemPath(itemId) {
+      return /databases/$(database)/documents/storeItems/$(itemId);
+    }
+
+    function orderPath(orderId) {
+      return /databases/$(database)/documents/orders/$(orderId);
+    }
+
+    function banknotePath(code) {
+      return /databases/$(database)/documents/banknotes/$(code);
+    }
+
+    function claimPath(code, uid) {
+      return /databases/$(database)/documents/banknotes/$(code)/claims/$(uid);
+    }
+
+    function cardConfigPath(uid) {
+      return /databases/$(database)/documents/cardConfigs/$(uid);
+    }
+
+    function cardChargePath(txId) {
+      return /databases/$(database)/documents/cardCharges/$(txId);
+    }
+
+    function isValidCardToken(token) {
+      return token is string
+        && token.size() >= 16
+        && token.size() <= 32
+        && token.matches('^[A-Z0-9]{16,32}$');
+    }
+
+    function isBanknoteClaimable(data, uid) {
+      return data.printed == true
+        && data.redeemedBy != uid
+        && !exists(claimPath(data.code, uid))
+        && (
+          data.status == 'active'
+          || (
+            data.status == 'redeemed'
+            && data.redeemedAt is timestamp
+            && request.time >= data.redeemedAt + duration.value(3, 'd')
+          )
+        );
+    }
+
+    function isValidBanknoteCode(code) {
+      return code is string
+        && code.size() >= 16
+        && code.size() <= 24
+        && code.matches('^ED-(1|5|10|20|50|100)-[A-Z0-9]{8}-[A-Z0-9]{4}$');
+    }
+
+    function isNotFrozen(data) {
+      return !('frozen' in data) || data.frozen == false;
+    }
+
+    function isCooldownElapsed(prevTime, seconds) {
+      return prevTime is timestamp && request.time >= prevTime + duration.value(seconds, 's');
+    }
+
+    function maxStudentPaymentCents() {
+      return 500000;
+    }
+
+    function maxStudentPurchaseCents() {
+      return 5000000;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidEmpireAccount(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 120
+        && isValidCode(data.accountCode)
+        && data.balanceCents is int
+        && data.balanceCents >= 0
+        && data.balanceCents <= 100000000000
+        && data.lastTxId is string
+        && data.lastTxId.size() <= 128
+        && data.frozen is bool
+        && (!('fullName' in data) || (data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 80))
+        && (!('age' in data) || (data.age is int && data.age >= 1 && data.age <= 120))
+        && (!('gender' in data) || (data.gender is string && data.gender.size() >= 1 && data.gender.size() <= 40))
+        && (!('privacyAccepted' in data) || data.privacyAccepted is bool)
+        && (!('privacyAcceptedAt' in data) || data.privacyAcceptedAt == null || data.privacyAcceptedAt is timestamp)
+        && (!('privacyVersion' in data) || (data.privacyVersion is string && data.privacyVersion.size() <= 40))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isCardNotAdminFrozen(cardData) {
+      return !('adminFrozen' in cardData) || cardData.adminFrozen == false;
+    }
+
+    function isValidCardConfigShape(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'accountCode',
+          'cardToken',
+          'enabled',
+          'maxChargeCents',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'accountCode',
+          'cardToken',
+          'enabled',
+          'adminFrozen',
+          'maxChargeCents',
+          'lastCopyAt',
+          'copyCount',
+          'updatedAt'
+        ])
+        && isValidCardToken(data.cardToken)
+        && data.enabled is bool
+        && (!('adminFrozen' in data) || data.adminFrozen is bool)
+        && data.maxChargeCents is int
+        && data.maxChargeCents >= 100
+        && data.maxChargeCents <= maxStudentPaymentCents()
+        && (!('lastCopyAt' in data) || data.lastCopyAt == null || data.lastCopyAt is timestamp)
+        && (!('copyCount' in data) || (data.copyCount is int && data.copyCount >= 0 && data.copyCount <= 100000))
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidDirectoryEntry(data, code) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && data.accountCode is string
+        && data.accountCode == code
+        && isValidCode(data.accountCode);
+    }
+
+    function isValidStoreItem(data) {
+      return data.title is string
+        && data.title.size() >= 2
+        && data.title.size() <= 60
+        && data.description is string
+        && data.description.size() <= 180
+        && data.category is string
+        && data.category.size() >= 1
+        && data.category.size() <= 40
+        && data.priceCents is int
+        && data.priceCents >= 1
+        && data.priceCents <= 100000000000
+        && data.stock is int
+        && data.stock >= 0
+        && data.stock <= 100000
+        && data.available is bool
+        && data.lastOrderId is string
+        && data.lastOrderId.size() <= 128
+        && (!('sellerId' in data) || (data.sellerId is string && (data.sellerId == 'BANKEMPIRE' || isValidId(data.sellerId))))
+        && (!('sellerName' in data) || (data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 80))
+        && (!('sellerAccountCode' in data) || isValidCode(data.sellerAccountCode))
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500 && (data.imageUrl == '' || data.imageUrl.matches('^https://.*'))))
+        && (!('imageDataUrl' in data) || (data.imageDataUrl is string && data.imageDataUrl.size() <= 140000 && (data.imageDataUrl == '' || data.imageDataUrl.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'))))
+        && (!('imageSource' in data) || (data.imageSource is string && data.imageSource in ['camera', 'upload', 'url', 'none']))
+        && (!('imageVerified' in data) || data.imageVerified is bool)
+        && (!('imageVerificationStatus' in data) || (data.imageVerificationStatus is string && data.imageVerificationStatus in ['verified', 'review', 'rejected']))
+        && (!('imageVerificationNote' in data) || (data.imageVerificationNote is string && data.imageVerificationNote.size() <= 180))
+        && (!('imageSha256' in data) || (data.imageSha256 is string && data.imageSha256.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasValidItemImage(data) {
+      return (('imageDataUrl' in data) && data.imageDataUrl is string && data.imageDataUrl.size() > 32)
+        || (('imageUrl' in data) && data.imageUrl is string && data.imageUrl.size() > 8 && data.imageUrl.matches('^https://.*'));
+    }
+
+    function isValidStoreOrder(data) {
+      return data.buyerId is string
+        && isValidId(data.buyerId)
+        && data.buyerName is string
+        && data.buyerName.size() >= 1
+        && data.buyerName.size() <= 80
+        && isValidCode(data.buyerAccountCode)
+        && (!('sellerId' in data) || (data.sellerId is string && (data.sellerId == 'BANKEMPIRE' || isValidId(data.sellerId))))
+        && (!('sellerName' in data) || (data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 80))
+        && data.itemId is string
+        && isValidId(data.itemId)
+        && data.itemTitle is string
+        && data.itemTitle.size() >= 1
+        && data.itemTitle.size() <= 60
+        && data.quantity is int
+        && data.quantity >= 1
+        && data.quantity <= 99
+        && data.totalCents is int
+        && data.totalCents >= 1
+        && data.totalCents <= 100000000000
+        && data.note is string
+        && data.note.size() <= 120
+        && data.status is string
+        && data.status in ['pending', 'delivered']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLedgerEntry(data) {
+      return data.kind is string
+        && data.kind in ['mint', 'debit', 'payment', 'card_payment', 'purchase', 'redeem']
+        && data.fromUserId is string
+        && data.fromUserId.size() >= 1
+        && data.fromUserId.size() <= 128
+        && data.fromLabel is string
+        && data.fromLabel.size() >= 1
+        && data.fromLabel.size() <= 80
+        && data.toUserId is string
+        && data.toUserId.size() >= 1
+        && data.toUserId.size() <= 128
+        && data.toLabel is string
+        && data.toLabel.size() >= 1
+        && data.toLabel.size() <= 80
+        && data.participants is list
+        && data.participants.size() == 2
+        && data.participants[0] is string
+        && data.participants[1] is string
+        && data.participants[0] == data.fromUserId
+        && data.participants[1] == data.toUserId
+        && data.amountCents is int
+        && data.amountCents >= 1
+        && data.amountCents <= 100000000000
+        && data.concept is string
+        && data.concept.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function hasLinkedNewLedger(txId, targetUid) {
+      return isValidId(txId)
+        && !exists(ledgerPath(txId))
+        && existsAfter(ledgerPath(txId))
+        && targetUid in getAfter(ledgerPath(txId)).data.participants;
+    }
+
+    // --- Admin registry (server-managed) ---
+    match /admins/{adminId} {
+      allow read: if isVerifiedUser() && request.auth.uid == adminId;
+      allow write: if false;
+    }
+
+    // --- Admin second-layer key hash (PBKDF2-SHA256, strictly admin-only) ---
+    match /adminSecurity/{docId} {
+      allow get: if isAdmin() && docId == 'keyConfig';
+      allow list: if false;
+
+      allow create, update: if isAdmin()
+        && docId == 'keyConfig'
+        && incoming().keys().hasAll([
+          'saltB64',
+          'hashB64',
+          'iterations',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'saltB64',
+          'hashB64',
+          'iterations',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && incoming().saltB64 is string
+        && incoming().saltB64.size() >= 16
+        && incoming().saltB64.size() <= 64
+        && incoming().hashB64 is string
+        && incoming().hashB64.size() >= 32
+        && incoming().hashB64.size() <= 88
+        && incoming().iterations is int
+        && incoming().iterations >= 100000
+        && incoming().iterations <= 600000
+        && incoming().updatedBy is string
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt is timestamp
+        && incoming().updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    // --- Collection: /empireAccounts/{userId} ---
+    match /empireAccounts/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      // Students can only open their own account with exact 0.00 balance
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidEmpireAccount(incoming(), userId)
+        && incoming().email == request.auth.token.email
+        && incoming().balanceCents == 0
+        && incoming().lastTxId == ''
+        && incoming().frozen == false
+        && incoming().keys().hasAll([
+          'ownerId',
+          'displayName',
+          'email',
+          'accountCode',
+          'balanceCents',
+          'lastTxId',
+          'frozen',
+          'createdAt',
+          'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId',
+          'displayName',
+          'email',
+          'accountCode',
+          'balanceCents',
+          'lastTxId',
+          'frozen',
+          'fullName',
+          'age',
+          'gender',
+          'privacyAccepted',
+          'privacyAcceptedAt',
+          'privacyVersion',
+          'createdAt',
+          'updatedAt'
+        ])
+        && (!('privacyAcceptedAt' in incoming()) || incoming().privacyAcceptedAt == null || incoming().privacyAcceptedAt == request.time)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/directory/$(incoming().accountCode));
+
+      allow update: if isValidId(userId)
+        && isValidEmpireAccount(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().email == existing().email
+        && incoming().accountCode == existing().accountCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Admin: freeze/unfreeze or rename
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['frozen', 'displayName', 'updatedAt'])
+          )
+          // Admin: mint or debit Empire funds coupled to immutable ledger entry
+          || (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['balanceCents', 'lastTxId', 'updatedAt'])
+            && incoming().balanceCents != existing().balanceCents
+            && hasLinkedNewLedger(incoming().lastTxId, userId)
+          )
+          // Student owner: update display name or complete mandatory onboarding profile & privacy policy acceptance
+          || (
+            isOwner(userId)
+            && (
+              (!('privacyAccepted' in existing()) || existing().privacyAccepted != true)
+              || isCooldownElapsed(existing().updatedAt, 5)
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'fullName',
+              'age',
+              'gender',
+              'privacyAccepted',
+              'privacyAcceptedAt',
+              'privacyVersion',
+              'updatedAt'
+            ])
+            && (
+              !('privacyAccepted' in incoming().diff(existing()).affectedKeys())
+              || (incoming().privacyAccepted == true && incoming().privacyAcceptedAt == request.time)
+            )
+          )
+          // Student owner: debit own account via peer payment or store purchase (3s cooldown + amount ceiling)
+          || (
+            isOwner(userId)
+            && isNotFrozen(existing())
+            && isCooldownElapsed(existing().updatedAt, 3)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['balanceCents', 'lastTxId', 'updatedAt'])
+            && incoming().balanceCents < existing().balanceCents
+            && hasLinkedNewLedger(incoming().lastTxId, userId)
+            && getAfter(ledgerPath(incoming().lastTxId)).data.fromUserId == request.auth.uid
+            && getAfter(ledgerPath(incoming().lastTxId)).data.kind in ['payment', 'purchase']
+            && getAfter(ledgerPath(incoming().lastTxId)).data.amountCents
+               == existing().balanceCents - incoming().balanceCents
+            && (
+              (
+                getAfter(ledgerPath(incoming().lastTxId)).data.kind == 'payment'
+                && getAfter(ledgerPath(incoming().lastTxId)).data.amountCents <= maxStudentPaymentCents()
+              )
+              || (
+                getAfter(ledgerPath(incoming().lastTxId)).data.kind == 'purchase'
+                && getAfter(ledgerPath(incoming().lastTxId)).data.amountCents <= maxStudentPurchaseCents()
+              )
+            )
+          )
+          // Student owner: credit own account atomically by redeeming a valid digital banknote (3s cooldown)
+          || (
+            isOwner(userId)
+            && isNotFrozen(existing())
+            && isCooldownElapsed(existing().updatedAt, 3)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['balanceCents', 'lastTxId', 'updatedAt'])
+            && incoming().balanceCents > existing().balanceCents
+            && hasLinkedNewLedger(incoming().lastTxId, userId)
+            && getAfter(ledgerPath(incoming().lastTxId)).data.kind == 'redeem'
+            && getAfter(ledgerPath(incoming().lastTxId)).data.toUserId == userId
+            && getAfter(ledgerPath(incoming().lastTxId)).data.amountCents
+               == incoming().balanceCents - existing().balanceCents
+            && isValidBanknoteCode(getAfter(ledgerPath(incoming().lastTxId)).data.fromUserId)
+            && exists(banknotePath(getAfter(ledgerPath(incoming().lastTxId)).data.fromUserId))
+            && isBanknoteClaimable(get(banknotePath(getAfter(ledgerPath(incoming().lastTxId)).data.fromUserId)).data, userId)
+            && existsAfter(claimPath(getAfter(ledgerPath(incoming().lastTxId)).data.fromUserId, userId))
+            && getAfter(banknotePath(getAfter(ledgerPath(incoming().lastTxId)).data.fromUserId)).data.status == 'redeemed'
+            && getAfter(banknotePath(getAfter(ledgerPath(incoming().lastTxId)).data.fromUserId)).data.redeemedBy == userId
+            && get(banknotePath(getAfter(ledgerPath(incoming().lastTxId)).data.fromUserId)).data.denominationCents
+               == getAfter(ledgerPath(incoming().lastTxId)).data.amountCents
+          )
+          // Peer student: strictly credit recipient atomically via valid payment ledger entry (capped per tx)
+          || (
+            isVerifiedUser()
+            && request.auth.uid != userId
+            && isNotFrozen(existing())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['balanceCents', 'lastTxId', 'updatedAt'])
+            && incoming().balanceCents > existing().balanceCents
+            && hasLinkedNewLedger(incoming().lastTxId, userId)
+            && getAfter(ledgerPath(incoming().lastTxId)).data.kind == 'payment'
+            && getAfter(ledgerPath(incoming().lastTxId)).data.fromUserId == request.auth.uid
+            && getAfter(ledgerPath(incoming().lastTxId)).data.toUserId == userId
+            && getAfter(ledgerPath(incoming().lastTxId)).data.amountCents <= maxStudentPaymentCents()
+            && getAfter(ledgerPath(incoming().lastTxId)).data.amountCents
+               == incoming().balanceCents - existing().balanceCents
+          )
+          // Card-present debit: receiver charges payer atomically only with valid write-only cardCharge token proof
+          || (
+            isVerifiedUser()
+            && request.auth.uid != userId
+            && isNotFrozen(existing())
+            && isCooldownElapsed(existing().updatedAt, 3)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['balanceCents', 'lastTxId', 'updatedAt'])
+            && incoming().balanceCents < existing().balanceCents
+            && hasLinkedNewLedger(incoming().lastTxId, userId)
+            && existsAfter(cardChargePath(incoming().lastTxId))
+            && getAfter(ledgerPath(incoming().lastTxId)).data.kind == 'card_payment'
+            && getAfter(ledgerPath(incoming().lastTxId)).data.fromUserId == userId
+            && getAfter(ledgerPath(incoming().lastTxId)).data.toUserId == request.auth.uid
+            && getAfter(ledgerPath(incoming().lastTxId)).data.amountCents <= maxStudentPaymentCents()
+            && getAfter(ledgerPath(incoming().lastTxId)).data.amountCents
+               == existing().balanceCents - incoming().balanceCents
+          )
+          // Card-present credit: receiver credits own account atomically with valid cardCharge proof
+          || (
+            isOwner(userId)
+            && isNotFrozen(existing())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['balanceCents', 'lastTxId', 'updatedAt'])
+            && incoming().balanceCents > existing().balanceCents
+            && hasLinkedNewLedger(incoming().lastTxId, userId)
+            && existsAfter(cardChargePath(incoming().lastTxId))
+            && getAfter(ledgerPath(incoming().lastTxId)).data.kind == 'card_payment'
+            && getAfter(ledgerPath(incoming().lastTxId)).data.toUserId == userId
+            && getAfter(ledgerPath(incoming().lastTxId)).data.fromUserId != userId
+            && getAfter(ledgerPath(incoming().lastTxId)).data.amountCents <= maxStudentPaymentCents()
+            && getAfter(ledgerPath(incoming().lastTxId)).data.amountCents
+               == incoming().balanceCents - existing().balanceCents
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // Immutable manifest of bills assigned during verified admin self-emission
+      match /mintAllocations/{txId} {
+        allow get: if isValidId(userId) && isValidId(txId) && isAdmin() && isOwner(userId);
+        allow list: if isValidId(userId) && isAdmin() && isOwner(userId);
+
+        allow create: if isValidId(userId)
+          && isValidId(txId)
+          && isAdmin()
+          && isOwner(userId)
+          && incoming().keys().hasAll([
+            'txId',
+            'amountCents',
+            'totalBills',
+            'reusedCount',
+            'generatedCount',
+            'realBanknoteCodes',
+            'b100',
+            'b50',
+            'b20',
+            'b10',
+            'b5',
+            'b1',
+            'fractionalCents',
+            'serialSeed',
+            'concept',
+            'verifiedBy',
+            'createdAt'
+          ])
+          && incoming().keys().hasOnly([
+            'txId',
+            'amountCents',
+            'totalBills',
+            'reusedCount',
+            'generatedCount',
+            'realBanknoteCodes',
+            'b100',
+            'b50',
+            'b20',
+            'b10',
+            'b5',
+            'b1',
+            'fractionalCents',
+            'serialSeed',
+            'concept',
+            'verifiedBy',
+            'createdAt'
+          ])
+          && incoming().txId == txId
+          && incoming().amountCents is int
+          && incoming().amountCents >= 1
+          && incoming().amountCents <= 100000000000
+          && incoming().totalBills is int
+          && incoming().totalBills >= 0
+          && incoming().totalBills <= 1000000000
+          && incoming().reusedCount is int
+          && incoming().reusedCount >= 0
+          && incoming().reusedCount <= 100
+          && incoming().generatedCount is int
+          && incoming().generatedCount >= 0
+          && incoming().generatedCount <= 100
+          && incoming().reusedCount + incoming().generatedCount <= 100
+          && incoming().realBanknoteCodes is list
+          && incoming().realBanknoteCodes.size() <= 100
+          && incoming().b100 is int && incoming().b100 >= 0
+          && incoming().b50 is int && incoming().b50 >= 0
+          && incoming().b20 is int && incoming().b20 >= 0
+          && incoming().b10 is int && incoming().b10 >= 0
+          && incoming().b5 is int && incoming().b5 >= 0
+          && incoming().b1 is int && incoming().b1 >= 0
+          && incoming().fractionalCents is int
+          && incoming().fractionalCents >= 0
+          && incoming().fractionalCents <= 99
+          && incoming().serialSeed is string
+          && incoming().serialSeed.size() >= 16
+          && incoming().serialSeed.size() <= 64
+          && incoming().concept is string
+          && incoming().concept.size() <= 120
+          && incoming().verifiedBy == request.auth.uid
+          && incoming().createdAt is timestamp
+          && incoming().createdAt == request.time;
+
+        allow update, delete: if false;
+      }
+    }
+
+    // --- Collection: /directory/{accountCode} (minimal non-PII lookup) ---
+    match /directory/{accountCode} {
+      allow get: if isVerifiedUser() && isValidCode(accountCode);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidCode(accountCode)
+        && isValidDirectoryEntry(incoming(), accountCode)
+        && incoming().ownerId == request.auth.uid
+        && incoming().keys().hasAll(['ownerId', 'displayName', 'accountCode'])
+        && incoming().keys().hasOnly(['ownerId', 'displayName', 'accountCode'])
+        && existsAfter(accountPath(request.auth.uid));
+
+      allow update: if isVerifiedUser()
+        && isValidCode(accountCode)
+        && isValidDirectoryEntry(incoming(), accountCode)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().accountCode == existing().accountCode
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName']);
+
+      allow delete: if isValidCode(accountCode) && isAdmin();
+    }
+
+    // --- Collection: /storeItems/{itemId} ---
+    match /storeItems/{itemId} {
+      allow get: if isVerifiedUser() && isValidId(itemId);
+      allow list: if isVerifiedUser();
+
+      allow create: if isValidId(itemId)
+        && isValidStoreItem(incoming())
+        && incoming().lastOrderId == ''
+        && incoming().keys().hasAll([
+          'title',
+          'description',
+          'category',
+          'priceCents',
+          'stock',
+          'available',
+          'lastOrderId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'title',
+          'description',
+          'category',
+          'priceCents',
+          'stock',
+          'available',
+          'lastOrderId',
+          'sellerId',
+          'sellerName',
+          'sellerAccountCode',
+          'imageUrl',
+          'imageDataUrl',
+          'imageSource',
+          'imageVerified',
+          'imageVerificationStatus',
+          'imageVerificationNote',
+          'imageSha256',
+          'createdAt',
+          'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isVerifiedUser()
+            && 'sellerId' in incoming()
+            && incoming().sellerId == request.auth.uid
+            && 'sellerName' in incoming()
+            && 'sellerAccountCode' in incoming()
+            && incoming().priceCents <= maxStudentPaymentCents()
+            && hasValidItemImage(incoming())
+            && exists(accountPath(request.auth.uid))
+            && isNotFrozen(get(accountPath(request.auth.uid)).data)
+          )
+        );
+
+      allow update: if isValidId(itemId)
+        && isValidStoreItem(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          // Seller owner: edit own product details, copies (stock), price, availability, and real photo
+          || (
+            isVerifiedUser()
+            && 'sellerId' in existing()
+            && existing().sellerId == request.auth.uid
+            && incoming().sellerId == existing().sellerId
+            && incoming().lastOrderId == existing().lastOrderId
+            && incoming().priceCents <= maxStudentPaymentCents()
+            && hasValidItemImage(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title',
+              'description',
+              'category',
+              'priceCents',
+              'stock',
+              'available',
+              'imageUrl',
+              'imageDataUrl',
+              'imageSource',
+              'imageVerified',
+              'imageVerificationStatus',
+              'imageVerificationNote',
+              'imageSha256',
+              'updatedAt'
+            ])
+          )
+          // Student purchase atomically decrementing stock by exact order quantity
+          || (
+            isVerifiedUser()
+            && existing().available == true
+            && incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'lastOrderId', 'updatedAt'])
+            && incoming().stock < existing().stock
+            && isValidId(incoming().lastOrderId)
+            && !exists(orderPath(incoming().lastOrderId))
+            && existsAfter(orderPath(incoming().lastOrderId))
+            && getAfter(orderPath(incoming().lastOrderId)).data.buyerId == request.auth.uid
+            && getAfter(orderPath(incoming().lastOrderId)).data.itemId == itemId
+            && getAfter(orderPath(incoming().lastOrderId)).data.quantity
+               == existing().stock - incoming().stock
+          )
+        );
+
+      allow delete: if isValidId(itemId)
+        && (
+          isAdmin()
+          || (isVerifiedUser() && 'sellerId' in existing() && existing().sellerId == request.auth.uid)
+        );
+    }
+
+    // --- Collection: /orders/{orderId} ---
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId)
+        && isVerifiedUser()
+        && (
+          existing().buyerId == request.auth.uid
+          || ('sellerId' in existing() && existing().sellerId == request.auth.uid)
+          || isAdmin()
+        );
+      allow list: if isVerifiedUser()
+        && (
+          isAdmin()
+          || existing().buyerId == request.auth.uid
+          || ('sellerId' in existing() && existing().sellerId == request.auth.uid)
+        );
+
+      allow create: if isVerifiedUser()
+        && isValidId(orderId)
+        && isValidStoreOrder(incoming())
+        && incoming().buyerId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().keys().hasAll([
+          'buyerId',
+          'buyerName',
+          'buyerAccountCode',
+          'itemId',
+          'itemTitle',
+          'quantity',
+          'totalCents',
+          'note',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'buyerId',
+          'buyerName',
+          'buyerAccountCode',
+          'sellerId',
+          'sellerName',
+          'itemId',
+          'itemTitle',
+          'quantity',
+          'totalCents',
+          'note',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(itemPath(incoming().itemId))
+        && get(itemPath(incoming().itemId)).data.available == true
+        && incoming().totalCents == get(itemPath(incoming().itemId)).data.priceCents * incoming().quantity
+        && getAfter(itemPath(incoming().itemId)).data.stock
+           == get(itemPath(incoming().itemId)).data.stock - incoming().quantity
+        && exists(accountPath(request.auth.uid))
+        && isNotFrozen(get(accountPath(request.auth.uid)).data)
+        && isCooldownElapsed(get(accountPath(request.auth.uid)).data.updatedAt, 3)
+        && getAfter(accountPath(request.auth.uid)).data.balanceCents
+           == get(accountPath(request.auth.uid)).data.balanceCents - incoming().totalCents
+        && (
+          // Official bank store order
+          (
+            (!('sellerId' in get(itemPath(incoming().itemId)).data) || get(itemPath(incoming().itemId)).data.sellerId == 'BANKEMPIRE')
+            && (!('sellerId' in incoming()) || incoming().sellerId == 'BANKEMPIRE')
+            && incoming().totalCents <= maxStudentPurchaseCents()
+          )
+          // Peer student seller order with atomic credit to seller
+          || (
+            'sellerId' in get(itemPath(incoming().itemId)).data
+            && get(itemPath(incoming().itemId)).data.sellerId != 'BANKEMPIRE'
+            && get(itemPath(incoming().itemId)).data.sellerId != request.auth.uid
+            && 'sellerId' in incoming()
+            && incoming().sellerId == get(itemPath(incoming().itemId)).data.sellerId
+            && incoming().totalCents <= maxStudentPaymentCents()
+            && exists(accountPath(incoming().sellerId))
+            && isNotFrozen(get(accountPath(incoming().sellerId)).data)
+            && getAfter(accountPath(incoming().sellerId)).data.balanceCents
+               == get(accountPath(incoming().sellerId)).data.balanceCents + incoming().totalCents
+          )
+        );
+
+      allow update: if isValidId(orderId)
+        && isValidStoreOrder(incoming())
+        && incoming().buyerId == existing().buyerId
+        && incoming().itemId == existing().itemId
+        && incoming().quantity == existing().quantity
+        && incoming().totalCents == existing().totalCents
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && (
+          isAdmin()
+          || (isVerifiedUser() && 'sellerId' in existing() && existing().sellerId == request.auth.uid)
+        );
+
+      allow delete: if false;
+    }
+
+    // --- Collection: /empireLedger/{txId} (Immutable Ledger) ---
+    match /empireLedger/{txId} {
+      allow get: if isValidId(txId)
+        && isVerifiedUser()
+        && (isAdmin() || request.auth.uid in existing().participants);
+
+      allow list: if isVerifiedUser()
+        && (isAdmin() || request.auth.uid in existing().participants);
+
+      allow create: if isVerifiedUser()
+        && isValidId(txId)
+        && isValidLedgerEntry(incoming())
+        && incoming().keys().hasAll([
+          'kind',
+          'fromUserId',
+          'fromLabel',
+          'toUserId',
+          'toLabel',
+          'participants',
+          'amountCents',
+          'concept',
+          'createdAt'
+        ])
+        && incoming().keys().hasOnly([
+          'kind',
+          'fromUserId',
+          'fromLabel',
+          'toUserId',
+          'toLabel',
+          'participants',
+          'amountCents',
+          'concept',
+          'createdAt'
+        ])
+        && incoming().createdAt == request.time
+        && (
+          // Admin minting funds into student account
+          (
+            isAdmin()
+            && incoming().kind == 'mint'
+            && incoming().fromUserId == 'BANKEMPIRE'
+            && exists(accountPath(incoming().toUserId))
+            && getAfter(accountPath(incoming().toUserId)).data.balanceCents
+               == get(accountPath(incoming().toUserId)).data.balanceCents + incoming().amountCents
+          )
+          // Admin debiting funds from student account
+          || (
+            isAdmin()
+            && incoming().kind == 'debit'
+            && incoming().toUserId == 'BANKEMPIRE'
+            && exists(accountPath(incoming().fromUserId))
+            && getAfter(accountPath(incoming().fromUserId)).data.balanceCents
+               == get(accountPath(incoming().fromUserId)).data.balanceCents - incoming().amountCents
+          )
+          // Student peer-to-peer payment (3s cooldown + max amount cap)
+          || (
+            incoming().kind == 'payment'
+            && incoming().fromUserId == request.auth.uid
+            && incoming().fromUserId != incoming().toUserId
+            && incoming().amountCents <= maxStudentPaymentCents()
+            && exists(accountPath(incoming().fromUserId))
+            && exists(accountPath(incoming().toUserId))
+            && isNotFrozen(get(accountPath(incoming().fromUserId)).data)
+            && isNotFrozen(get(accountPath(incoming().toUserId)).data)
+            && isCooldownElapsed(get(accountPath(incoming().fromUserId)).data.updatedAt, 3)
+            && getAfter(accountPath(incoming().fromUserId)).data.balanceCents
+               == get(accountPath(incoming().fromUserId)).data.balanceCents - incoming().amountCents
+            && getAfter(accountPath(incoming().toUserId)).data.balanceCents
+               == get(accountPath(incoming().toUserId)).data.balanceCents + incoming().amountCents
+          )
+          // Student store purchase (3s cooldown + max order cap)
+          || (
+            incoming().kind == 'purchase'
+            && incoming().fromUserId == request.auth.uid
+            && incoming().toUserId == 'BANKEMPIRE'
+            && incoming().amountCents <= maxStudentPurchaseCents()
+            && exists(accountPath(incoming().fromUserId))
+            && isNotFrozen(get(accountPath(incoming().fromUserId)).data)
+            && isCooldownElapsed(get(accountPath(incoming().fromUserId)).data.updatedAt, 3)
+            && getAfter(accountPath(incoming().fromUserId)).data.balanceCents
+               == get(accountPath(incoming().fromUserId)).data.balanceCents - incoming().amountCents
+          )
+          // Student redeeming a digital Edólar banknote
+          || (
+            incoming().kind == 'redeem'
+            && isValidBanknoteCode(incoming().fromUserId)
+            && incoming().toUserId == request.auth.uid
+            && exists(banknotePath(incoming().fromUserId))
+            && isBanknoteClaimable(get(banknotePath(incoming().fromUserId)).data, request.auth.uid)
+            && existsAfter(claimPath(incoming().fromUserId, request.auth.uid))
+            && getAfter(banknotePath(incoming().fromUserId)).data.status == 'redeemed'
+            && getAfter(banknotePath(incoming().fromUserId)).data.redeemedBy == request.auth.uid
+            && incoming().amountCents == get(banknotePath(incoming().fromUserId)).data.denominationCents
+            && exists(accountPath(request.auth.uid))
+            && isNotFrozen(get(accountPath(request.auth.uid)).data)
+            && getAfter(accountPath(request.auth.uid)).data.balanceCents
+               == get(accountPath(request.auth.uid)).data.balanceCents + incoming().amountCents
+          )
+          // Card-present charge authorized by secret cardToken inside write-only cardCharges/{txId}
+          || (
+            incoming().kind == 'card_payment'
+            && incoming().toUserId == request.auth.uid
+            && incoming().fromUserId != incoming().toUserId
+            && isValidId(incoming().fromUserId)
+            && incoming().amountCents <= maxStudentPaymentCents()
+            && existsAfter(cardChargePath(txId))
+            && getAfter(cardChargePath(txId)).data.payerId == incoming().fromUserId
+            && getAfter(cardChargePath(txId)).data.payeeId == incoming().toUserId
+            && getAfter(cardChargePath(txId)).data.amountCents == incoming().amountCents
+            && exists(accountPath(incoming().fromUserId))
+            && exists(accountPath(incoming().toUserId))
+            && isNotFrozen(get(accountPath(incoming().fromUserId)).data)
+            && isNotFrozen(get(accountPath(incoming().toUserId)).data)
+            && isCooldownElapsed(get(accountPath(incoming().fromUserId)).data.updatedAt, 3)
+            && getAfter(accountPath(incoming().fromUserId)).data.balanceCents
+               == get(accountPath(incoming().fromUserId)).data.balanceCents - incoming().amountCents
+            && getAfter(accountPath(incoming().toUserId)).data.balanceCents
+               == get(accountPath(incoming().toUserId)).data.balanceCents + incoming().amountCents
+          )
+        );
+
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // --- Collection: /banknotes/{code} (Digital Edólar / Imperial Dollar Banknotes) ---
+    match /banknotes/{code} {
+      // Students may look up only an exact code they hold; listing is strictly Admin-only
+      allow get: if isValidBanknoteCode(code) && (isAdmin() || isVerifiedUser());
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && isValidBanknoteCode(code)
+        && incoming().code is string
+        && incoming().code == code
+        && incoming().denomination is int
+        && incoming().denomination in [1, 5, 10, 20, 50, 100]
+        && incoming().denominationCents is int
+        && incoming().denominationCents == incoming().denomination * 100
+        && incoming().mintedBy is string
+        && incoming().mintedBy == request.auth.uid
+        && incoming().note is string
+        && incoming().note.size() <= 80
+        && incoming().keys().hasAll([
+          'code',
+          'denomination',
+          'denominationCents',
+          'status',
+          'mintedBy',
+          'note',
+          'redeemedBy',
+          'redeemedByName',
+          'redeemedTxId',
+          'createdAt',
+          'redeemedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'code',
+          'denomination',
+          'denominationCents',
+          'status',
+          'mintedBy',
+          'note',
+          'redeemedBy',
+          'redeemedByName',
+          'redeemedTxId',
+          'createdAt',
+          'redeemedAt',
+          'printed'
+        ])
+        && incoming().createdAt == request.time
+        && (
+          (
+            incoming().status == 'active'
+            && incoming().redeemedBy == ''
+            && incoming().redeemedByName == ''
+            && incoming().redeemedTxId == ''
+            && incoming().redeemedAt == null
+            && (!('printed' in incoming()) || incoming().printed == false)
+          )
+          || (
+            incoming().status == 'redeemed'
+            && incoming().printed == true
+            && incoming().redeemedBy == request.auth.uid
+            && incoming().redeemedByName is string
+            && incoming().redeemedByName.size() >= 1
+            && incoming().redeemedByName.size() <= 80
+            && isValidId(incoming().redeemedTxId)
+            && incoming().redeemedAt is timestamp
+            && incoming().redeemedAt == request.time
+          )
+        );
+
+      allow update: if isValidBanknoteCode(code)
+        && (
+          // Admin: change status (active / redeemed / discontinued / damaged), note, and printed flag
+          (
+            isAdmin()
+            && incoming().status is string
+            && incoming().status in ['active', 'redeemed', 'discontinued', 'damaged']
+            && incoming().note is string
+            && incoming().note.size() <= 80
+            && (!('printed' in incoming()) || incoming().printed is bool)
+            && (
+              !('printed' in existing())
+              || existing().printed == false
+              || ('printed' in incoming() && incoming().printed == true)
+            )
+            && incoming().code == existing().code
+            && incoming().denomination == existing().denomination
+            && incoming().denominationCents == existing().denominationCents
+            && incoming().mintedBy == existing().mintedBy
+            && incoming().createdAt == existing().createdAt
+            && incoming().redeemedBy == existing().redeemedBy
+            && incoming().redeemedByName == existing().redeemedByName
+            && incoming().redeemedTxId == existing().redeemedTxId
+            && incoming().redeemedAt == existing().redeemedAt
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'note', 'printed'])
+          )
+          // Admin: grab an existing active banknote and assign it to own account during verified self-emission
+          || (
+            isAdmin()
+            && existing().status == 'active'
+            && incoming().status == 'redeemed'
+            && incoming().note is string
+            && incoming().note.size() <= 80
+            && incoming().printed == true
+            && incoming().code == existing().code
+            && incoming().denomination == existing().denomination
+            && incoming().denominationCents == existing().denominationCents
+            && incoming().mintedBy == existing().mintedBy
+            && incoming().createdAt == existing().createdAt
+            && incoming().redeemedBy == request.auth.uid
+            && incoming().redeemedByName is string
+            && incoming().redeemedByName.size() >= 1
+            && incoming().redeemedByName.size() <= 80
+            && isValidId(incoming().redeemedTxId)
+            && incoming().redeemedAt is timestamp
+            && incoming().redeemedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'note',
+              'printed',
+              'redeemedBy',
+              'redeemedByName',
+              'redeemedTxId',
+              'redeemedAt'
+            ])
+          )
+          // Verified student: redeem printed banknote (renewed every 3 days for other accounts, strictly once per account)
+          || (
+            isVerifiedUser()
+            && isBanknoteClaimable(existing(), request.auth.uid)
+            && existsAfter(claimPath(code, request.auth.uid))
+            && incoming().status == 'redeemed'
+            && incoming().code == existing().code
+            && incoming().denomination == existing().denomination
+            && incoming().denominationCents == existing().denominationCents
+            && incoming().mintedBy == existing().mintedBy
+            && incoming().note == existing().note
+            && incoming().createdAt == existing().createdAt
+            && incoming().printed == true
+            && incoming().redeemedBy is string
+            && incoming().redeemedBy == request.auth.uid
+            && incoming().redeemedByName is string
+            && incoming().redeemedByName.size() >= 1
+            && incoming().redeemedByName.size() <= 80
+            && isValidId(incoming().redeemedTxId)
+            && incoming().redeemedAt is timestamp
+            && incoming().redeemedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'redeemedBy',
+              'redeemedByName',
+              'redeemedTxId',
+              'redeemedAt'
+            ])
+            && exists(accountPath(request.auth.uid))
+            && isNotFrozen(get(accountPath(request.auth.uid)).data)
+            && getAfter(accountPath(request.auth.uid)).data.balanceCents
+               == get(accountPath(request.auth.uid)).data.balanceCents + existing().denominationCents
+            && getAfter(accountPath(request.auth.uid)).data.lastTxId == incoming().redeemedTxId
+            && hasLinkedNewLedger(incoming().redeemedTxId, request.auth.uid)
+            && getAfter(ledgerPath(incoming().redeemedTxId)).data.kind == 'redeem'
+            && getAfter(ledgerPath(incoming().redeemedTxId)).data.fromUserId == code
+            && getAfter(ledgerPath(incoming().redeemedTxId)).data.amountCents == existing().denominationCents
+          )
+        );
+
+      allow delete: if isAdmin()
+        && isValidBanknoteCode(code)
+        && existing().status in ['active', 'discontinued', 'damaged'];
+
+      // Immutable per-account claim receipt so the same account can never reclaim a code even after 3-day renewal
+      match /claims/{claimUserId} {
+        allow get: if isValidBanknoteCode(code)
+          && isValidId(claimUserId)
+          && isVerifiedUser()
+          && (request.auth.uid == claimUserId || isAdmin());
+        allow list: if isValidBanknoteCode(code) && isAdmin();
+
+        allow create: if isValidBanknoteCode(code)
+          && isValidId(claimUserId)
+          && isVerifiedUser()
+          && request.auth.uid == claimUserId
+          && incoming().keys().hasAll(['code', 'userId', 'txId', 'claimedAt'])
+          && incoming().keys().hasOnly(['code', 'userId', 'txId', 'claimedAt'])
+          && incoming().code == code
+          && incoming().userId == claimUserId
+          && isValidId(incoming().txId)
+          && incoming().claimedAt is timestamp
+          && incoming().claimedAt == request.time
+          && exists(banknotePath(code))
+          && isBanknoteClaimable(get(banknotePath(code)).data, claimUserId)
+          && getAfter(banknotePath(code)).data.status == 'redeemed'
+          && getAfter(banknotePath(code)).data.redeemedBy == claimUserId
+          && getAfter(banknotePath(code)).data.redeemedTxId == incoming().txId;
+
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    // --- Collection: /cardConfigs/{userId} (private secret token, admin freeze & 14-day copy cooldown) ---
+    match /cardConfigs/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId)
+        && (isOwner(userId) || isAdmin())
+        && isValidCardConfigShape(incoming())
+        && incoming().ownerId == userId
+        && isValidCode(incoming().accountCode)
+        && exists(accountPath(userId))
+        && incoming().accountCode == get(accountPath(userId)).data.accountCode
+        && (
+          isAdmin()
+          || (
+            isCardNotAdminFrozen(incoming())
+            && (!('lastCopyAt' in incoming()) || incoming().lastCopyAt == null)
+            && (!('copyCount' in incoming()) || incoming().copyCount == 0)
+          )
+        );
+
+      allow update: if isValidId(userId)
+        && isValidCardConfigShape(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().accountCode == existing().accountCode
+        && (
+          // Admin: can freeze/unfreeze any card, reset copy cooldown, or manage config
+          isAdmin()
+          // Owner: cannot bypass adminFrozen; must wait 14 days between card PDF copies
+          || (
+            isOwner(userId)
+            && (
+              (!('adminFrozen' in incoming()) && !('adminFrozen' in existing()))
+              || ('adminFrozen' in incoming() && 'adminFrozen' in existing() && incoming().adminFrozen == existing().adminFrozen)
+              || (!('adminFrozen' in existing()) && incoming().adminFrozen == false)
+            )
+            && (
+              !('lastCopyAt' in incoming().diff(existing()).affectedKeys())
+              || (
+                incoming().lastCopyAt is timestamp
+                && incoming().lastCopyAt == request.time
+                && (
+                  !('lastCopyAt' in existing())
+                  || existing().lastCopyAt == null
+                  || request.time >= existing().lastCopyAt + duration.value(14, 'd')
+                )
+              )
+            )
+          )
+        );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // --- Collection: /cardCharges/{txId} (write-only cryptographic proof for card-present QR charges) ---
+    match /cardCharges/{txId} {
+      allow get: if false;
+      allow list: if false;
+
+      allow create: if isValidId(txId)
+        && isVerifiedUser()
+        && incoming().keys().hasAll([
+          'txId',
+          'payerId',
+          'payeeId',
+          'amountCents',
+          'cardToken',
+          'createdAt'
+        ])
+        && incoming().keys().hasOnly([
+          'txId',
+          'payerId',
+          'payeeId',
+          'amountCents',
+          'cardToken',
+          'createdAt'
+        ])
+        && incoming().txId == txId
+        && isValidId(incoming().payerId)
+        && isValidId(incoming().payeeId)
+        && incoming().payeeId == request.auth.uid
+        && incoming().payerId != incoming().payeeId
+        && isValidCardToken(incoming().cardToken)
+        && incoming().amountCents is int
+        && incoming().amountCents >= 1
+        && incoming().amountCents <= maxStudentPaymentCents()
+        && incoming().createdAt is timestamp
+        && incoming().createdAt == request.time
+        && exists(cardConfigPath(incoming().payerId))
+        && get(cardConfigPath(incoming().payerId)).data.enabled == true
+        && isCardNotAdminFrozen(get(cardConfigPath(incoming().payerId)).data)
+        && get(cardConfigPath(incoming().payerId)).data.cardToken == incoming().cardToken
+        && incoming().amountCents <= get(cardConfigPath(incoming().payerId)).data.maxChargeCents
+        && exists(accountPath(incoming().payerId))
+        && isNotFrozen(get(accountPath(incoming().payerId)).data)
+        && exists(accountPath(incoming().payeeId))
+        && isNotFrozen(get(accountPath(incoming().payeeId)).data)
+        && isCooldownElapsed(get(accountPath(incoming().payerId)).data.updatedAt, 3)
+        && existsAfter(ledgerPath(txId))
+        && getAfter(ledgerPath(txId)).data.kind == 'card_payment'
+        && getAfter(ledgerPath(txId)).data.fromUserId == incoming().payerId
+        && getAfter(ledgerPath(txId)).data.toUserId == incoming().payeeId
+        && getAfter(ledgerPath(txId)).data.amountCents == incoming().amountCents;
+
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // --- Collection: /storeChats/{chatId} (private safe 2-user marketplace chats) ---
+    match /storeChats/{chatId} {
+      allow get: if isValidId(chatId)
+        && isVerifiedUser()
+        && (isAdmin() || request.auth.uid in existing().participants);
+      allow list: if isVerifiedUser()
+        && (isAdmin() || request.auth.uid in existing().participants);
+
+      allow create: if isValidId(chatId)
+        && isVerifiedUser()
+        && incoming().keys().hasAll([
+          'participants',
+          'userAId',
+          'userAName',
+          'userACode',
+          'userBId',
+          'userBName',
+          'userBCode',
+          'itemId',
+          'itemTitle',
+          'lastMessagePreview',
+          'lastSenderId',
+          'lastMessageAt',
+          'blockedBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'participants',
+          'userAId',
+          'userAName',
+          'userACode',
+          'userBId',
+          'userBName',
+          'userBCode',
+          'itemId',
+          'itemTitle',
+          'lastMessagePreview',
+          'lastSenderId',
+          'lastMessageAt',
+          'blockedBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && incoming().participants is list
+        && incoming().participants.size() == 2
+        && incoming().participants[0] is string
+        && incoming().participants[1] is string
+        && incoming().userAId is string
+        && isValidId(incoming().userAId)
+        && incoming().userBId is string
+        && isValidId(incoming().userBId)
+        && incoming().userAId != incoming().userBId
+        && incoming().participants[0] == incoming().userAId
+        && incoming().participants[1] == incoming().userBId
+        && request.auth.uid in incoming().participants
+        && incoming().userAName is string && incoming().userAName.size() >= 1 && incoming().userAName.size() <= 80
+        && incoming().userBName is string && incoming().userBName.size() >= 1 && incoming().userBName.size() <= 80
+        && isValidCode(incoming().userACode)
+        && isValidCode(incoming().userBCode)
+        && incoming().itemId is string && incoming().itemId.size() <= 128
+        && incoming().itemTitle is string && incoming().itemTitle.size() <= 60
+        && incoming().lastMessagePreview == ''
+        && incoming().lastSenderId == ''
+        && incoming().lastMessageAt == null
+        && incoming().blockedBy is list
+        && incoming().blockedBy.size() == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(chatId)
+        && isVerifiedUser()
+        && (isAdmin() || request.auth.uid in existing().participants)
+        && incoming().participants == existing().participants
+        && incoming().userAId == existing().userAId
+        && incoming().userBId == existing().userBId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'lastMessagePreview',
+              'lastSenderId',
+              'lastMessageAt',
+              'updatedAt'
+            ])
+            && incoming().lastSenderId == request.auth.uid
+            && incoming().lastMessagePreview is string
+            && incoming().lastMessagePreview.size() >= 1
+            && incoming().lastMessagePreview.size() <= 120
+            && incoming().lastMessageAt == request.time
+            && existing().blockedBy.size() == 0
+            && (existing().lastMessageAt == null || isCooldownElapsed(existing().lastMessageAt, 2))
+          )
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['blockedBy', 'updatedAt'])
+            && incoming().blockedBy is list
+            && incoming().blockedBy.size() <= 2
+          )
+        );
+
+      allow delete: if isValidId(chatId) && isAdmin();
+
+      match /messages/{msgId} {
+        allow get: if isValidId(chatId)
+          && isValidId(msgId)
+          && isVerifiedUser()
+          && (isAdmin() || request.auth.uid in get(/databases/$(database)/documents/storeChats/$(chatId)).data.participants);
+        allow list: if isValidId(chatId)
+          && isVerifiedUser()
+          && (isAdmin() || request.auth.uid in get(/databases/$(database)/documents/storeChats/$(chatId)).data.participants);
+
+        allow create: if isValidId(chatId)
+          && isValidId(msgId)
+          && isVerifiedUser()
+          && exists(/databases/$(database)/documents/storeChats/$(chatId))
+          && request.auth.uid in get(/databases/$(database)/documents/storeChats/$(chatId)).data.participants
+          && get(/databases/$(database)/documents/storeChats/$(chatId)).data.blockedBy.size() == 0
+          && incoming().keys().hasAll([
+            'chatId',
+            'senderId',
+            'senderName',
+            'senderCode',
+            'text',
+            'safetyFlag',
+            'deletedByAdmin',
+            'createdAt'
+          ])
+          && incoming().keys().hasOnly([
+            'chatId',
+            'senderId',
+            'senderName',
+            'senderCode',
+            'text',
+            'safetyFlag',
+            'deletedByAdmin',
+            'createdAt'
+          ])
+          && incoming().chatId == chatId
+          && incoming().senderId == request.auth.uid
+          && incoming().senderName is string && incoming().senderName.size() >= 1 && incoming().senderName.size() <= 80
+          && isValidCode(incoming().senderCode)
+          && incoming().text is string && incoming().text.size() >= 1 && incoming().text.size() <= 400
+          && incoming().safetyFlag == 'clean'
+          && incoming().deletedByAdmin == false
+          && incoming().createdAt == request.time;
+
+        allow update: if isValidId(chatId)
+          && isValidId(msgId)
+          && isAdmin()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['text', 'deletedByAdmin', 'safetyFlag'])
+          && incoming().text is string
+          && incoming().text.size() <= 400
+          && incoming().deletedByAdmin is bool
+          && incoming().safetyFlag in ['clean', 'flagged'];
+
+        allow delete: if isValidId(chatId) && isValidId(msgId) && isAdmin();
+      }
+    }
+
+    // --- Collection: /chatReports/{reportId} (moderation queue strictly admin-managed) ---
+    match /chatReports/{reportId} {
+      allow get: if isValidId(reportId)
+        && isVerifiedUser()
+        && (isAdmin() || existing().reporterId == request.auth.uid);
+      allow list: if isAdmin();
+
+      allow create: if isValidId(reportId)
+        && isVerifiedUser()
+        && incoming().keys().hasAll([
+          'reporterId',
+          'reporterName',
+          'reportedUserId',
+          'reportedUserName',
+          'chatId',
+          'messageId',
+          'messageExcerpt',
+          'reason',
+          'details',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'reporterId',
+          'reporterName',
+          'reportedUserId',
+          'reportedUserName',
+          'chatId',
+          'messageId',
+          'messageExcerpt',
+          'reason',
+          'details',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && incoming().reporterId == request.auth.uid
+        && incoming().reporterName is string && incoming().reporterName.size() >= 1 && incoming().reporterName.size() <= 80
+        && incoming().reportedUserId is string && isValidId(incoming().reportedUserId)
+        && incoming().reportedUserName is string && incoming().reportedUserName.size() >= 1 && incoming().reportedUserName.size() <= 80
+        && incoming().chatId is string && isValidId(incoming().chatId)
+        && incoming().messageId is string && incoming().messageId.size() <= 128
+        && incoming().messageExcerpt is string && incoming().messageExcerpt.size() <= 400
+        && incoming().reason is string
+        && incoming().reason in ['acoso', 'lenguaje_ofensivo', 'estafa_o_dinero_real', 'datos_personales', 'spam', 'otro']
+        && incoming().details is string && incoming().details.size() <= 240
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(reportId)
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && incoming().status is string
+        && incoming().status in ['open', 'reviewed', 'resolved']
+        && incoming().updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    // --- Collection: /appSettings/{docId} (Global non-PII UI mode, admin-only write) ---
+    match /appSettings/{docId} {
+      allow get: if docId == 'ui';
+      allow list: if false;
+
+      allow create, update: if isAdmin()
+        && docId == 'ui'
+        && incoming().keys().hasAll(['uiMode', 'updatedBy', 'updatedAt'])
+        && incoming().keys().hasOnly(['uiMode', 'updatedBy', 'updatedAt'])
+        && incoming().uiMode is string
+        && incoming().uiMode in ['bank_v3', 'bios_classic']
+        && incoming().updatedBy is string
+        && incoming().updatedBy == request.auth.uid
+        && isValidId(incoming().updatedBy)
+        && incoming().updatedAt is timestamp
+        && incoming().updatedAt == request.time;
+
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,649 @@
+@import "tailwindcss";
+
+:root {
+  --bios-outer: #000070;
+  --bios-bg: #0000a8;
+  --bios-surface: #000088;
+  --bios-bar-bg: #c0c0c0;
+  --bios-bar-fg: #000000;
+  --bios-fg: #f5f5f5;
+  --bios-muted: #c8d2ff;
+  --bios-accent: #ffff55;
+  --bios-border: #d0d0d0;
+  --bios-border-dim: #7c88d8;
+  --bios-select-bg: #00aaaa;
+  --bios-select-fg: #000000;
+  --bios-positive: #55ff77;
+  --bios-negative: #ff7777;
+  --bios-danger-bg: #880000;
+  --bios-danger-fg: #ffffff;
+  --bios-input-bg: #000058;
+  --bios-inset-bg: #000048;
+  --bios-media-bg: #000038;
+  --bios-positive-bg: #002818;
+  --bios-accent-ink: #000058;
+  --bank-card-radius: 0px;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    background-color: var(--bios-outer);
+    color: var(--bios-fg);
+    font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+    border-radius: 0;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--bios-accent);
+    outline-offset: 1px;
+  }
+}
+
+.font-bios-display {
+  font-family: "VT323", "IBM Plex Mono", monospace;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.bios-frame-double {
+  background-color: var(--bios-bg);
+  border: 4px double var(--bios-border);
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.35);
+}
+
+.bios-frame-single {
+  background-color: var(--bios-surface);
+  border: 1px solid var(--bios-border);
+}
+
+.bios-bar {
+  background-color: var(--bios-bar-bg);
+  color: var(--bios-bar-fg);
+}
+
+.bios-selected {
+  background-color: var(--bios-select-bg);
+  color: var(--bios-select-fg);
+}
+
+.bios-btn {
+  background-color: var(--bios-bar-bg);
+  color: var(--bios-bar-fg);
+  border: 1px solid var(--bios-border);
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45);
+  transition: transform 100ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 120ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bios-btn:hover:not(:disabled) {
+  background-color: var(--bios-accent);
+  color: #000000;
+}
+
+.bios-btn:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.45);
+}
+
+.bios-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.bios-btn-ghost {
+  background-color: transparent;
+  color: var(--bios-fg);
+  border: 1px solid var(--bios-border);
+  transition: background-color 120ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 120ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bios-btn-ghost:hover:not(:disabled) {
+  background-color: var(--bios-select-bg);
+  color: var(--bios-select-fg);
+}
+
+.bios-btn-ghost:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.bios-btn-danger {
+  background-color: var(--bios-danger-bg);
+  color: var(--bios-danger-fg);
+  border: 1px solid var(--bios-negative);
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45);
+  transition: background-color 120ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bios-btn-danger:hover:not(:disabled) {
+  background-color: #b00000;
+  color: #ffffff;
+}
+
+.bios-btn-danger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.bios-input {
+  background-color: var(--bios-input-bg);
+  color: var(--bios-fg);
+  border: 1px solid var(--bios-border);
+}
+
+.bios-input::placeholder {
+  color: var(--bios-muted);
+  opacity: 0.7;
+}
+
+.bios-scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0) 0px,
+    rgba(255, 255, 255, 0) 2px,
+    rgba(0, 0, 0, 0.14) 3px,
+    rgba(0, 0, 0, 0.14) 4px
+  );
+  pointer-events: none;
+}
+
+@keyframes bios-num-up {
+  0% {
+    color: var(--bios-positive);
+    transform: translateY(4px);
+    text-shadow: 0 0 12px rgba(85, 255, 119, 0.55);
+  }
+  35% {
+    color: var(--bios-positive);
+    transform: translateY(-2px);
+    text-shadow: 0 0 8px rgba(85, 255, 119, 0.35);
+  }
+  100% {
+    transform: translateY(0);
+    text-shadow: none;
+  }
+}
+
+@keyframes bios-num-down {
+  0% {
+    color: var(--bios-negative);
+    transform: translateY(-3px);
+    text-shadow: 0 0 12px rgba(255, 119, 119, 0.55);
+  }
+  35% {
+    color: var(--bios-negative);
+    transform: translateY(2px);
+    text-shadow: 0 0 8px rgba(255, 119, 119, 0.35);
+  }
+  100% {
+    transform: translateY(0);
+    text-shadow: none;
+  }
+}
+
+@keyframes bios-delta-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  78% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.bios-amount-up {
+  color: var(--bios-positive);
+  animation: bios-num-up 950ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.bios-amount-down {
+  color: var(--bios-negative);
+  animation: bios-num-down 950ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.bios-delta-pop {
+  animation: bios-delta-pop 2400ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes bios-qr-sweep {
+  0% {
+    top: 8%;
+    opacity: 0.4;
+  }
+  50% {
+    top: 88%;
+    opacity: 1;
+  }
+  100% {
+    top: 8%;
+    opacity: 0.4;
+  }
+}
+
+.bios-qr-scanline {
+  animation: bios-qr-sweep 1900ms ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bios-btn,
+  .bios-btn-ghost,
+  .bios-btn-danger {
+    transition: none;
+  }
+  .bios-amount-up,
+  .bios-amount-down,
+  .bios-delta-pop,
+  .bios-qr-scanline {
+    animation: none;
+  }
+}
+
+/* =====================================================================
+ * IMPERIAL BANK v3.0.0 — Modern Banking App Theme (Mobile & Desktop)
+ * Activated via <html data-ui-mode="bank_v3"> (Admin Console Switcher).
+ * Classic retro BIOS mode remains 100% intact when data-ui-mode="bios_classic".
+ * ===================================================================== */
+html[data-ui-mode="bank_v3"] {
+  --bios-outer: #f4f6f8;
+  --bios-bg: #ffffff;
+  --bios-surface: #ffffff;
+  --bios-bar-bg: #f8fafc;
+  --bios-bar-fg: #0f172a;
+  --bios-fg: #0f172a;
+  --bios-muted: #475569;
+  --bios-accent: #0b5d46;
+  --bios-border: #cbd5e1;
+  --bios-border-dim: #e2e8f0;
+  --bios-select-bg: #0b2545;
+  --bios-select-fg: #ffffff;
+  --bios-positive: #047857;
+  --bios-negative: #b91c1c;
+  --bios-danger-bg: #fef2f2;
+  --bios-danger-fg: #991b1b;
+  --bios-input-bg: #ffffff;
+  --bios-inset-bg: #f1f5f9;
+  --bios-media-bg: #f8fafc;
+  --bios-positive-bg: #ecfdf5;
+  --bios-accent-ink: #ffffff;
+  --bank-card-radius: 14px;
+  --bank-navy: #0b2545;
+  --bank-navy-soft: #133863;
+  --bank-emerald: #0b5d46;
+}
+
+html[data-ui-mode="bank_v3"],
+html[data-ui-mode="bank_v3"] body,
+html[data-ui-mode="bank_v3"] #root {
+  background-color: var(--bios-outer);
+  color: var(--bios-fg);
+  font-family: "DM Sans", system-ui, -apple-system, sans-serif;
+}
+
+html[data-ui-mode="bank_v3"] h1,
+html[data-ui-mode="bank_v3"] h2,
+html[data-ui-mode="bank_v3"] h3,
+html[data-ui-mode="bank_v3"] .font-bank-display {
+  font-family: "Plus Jakarta Sans", "DM Sans", system-ui, sans-serif;
+}
+
+html[data-ui-mode="bank_v3"] .font-bios-display {
+  font-family: "Plus Jakarta Sans", "DM Sans", system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+html[data-ui-mode="bank_v3"] button,
+html[data-ui-mode="bank_v3"] input,
+html[data-ui-mode="bank_v3"] select,
+html[data-ui-mode="bank_v3"] textarea {
+  border-radius: 10px;
+}
+
+html[data-ui-mode="bank_v3"] button:focus-visible,
+html[data-ui-mode="bank_v3"] input:focus-visible,
+html[data-ui-mode="bank_v3"] select:focus-visible,
+html[data-ui-mode="bank_v3"] textarea:focus-visible {
+  outline: 2px solid #0b5d46;
+  outline-offset: 2px;
+}
+
+html[data-ui-mode="bank_v3"] .bios-scanlines {
+  display: none;
+}
+
+html[data-ui-mode="bank_v3"] .bios-frame-double,
+html[data-ui-mode="bank_v3"] .bios-frame-single {
+  background-color: var(--bios-surface);
+  border: 1px solid var(--bios-border-dim);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
+  overflow: hidden;
+}
+
+html[data-ui-mode="bank_v3"] .bios-bar {
+  background-color: var(--bios-bar-bg);
+  color: var(--bios-bar-fg);
+  border-bottom: 1px solid var(--bios-border-dim);
+}
+
+html[data-ui-mode="bank_v3"] .bios-selected {
+  background-color: var(--bank-navy);
+  color: #ffffff;
+  border-radius: 8px;
+}
+
+html[data-ui-mode="bank_v3"] .bios-btn {
+  background-color: var(--bank-navy);
+  color: #ffffff;
+  border: 1px solid var(--bank-navy);
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(11, 37, 69, 0.12);
+  font-weight: 600;
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html[data-ui-mode="bank_v3"] .bios-btn:hover:not(:disabled) {
+  background-color: var(--bank-navy-soft);
+  color: #ffffff;
+}
+
+html[data-ui-mode="bank_v3"] .bios-btn:active:not(:disabled) {
+  transform: scale(0.985);
+  box-shadow: 0 1px 1px rgba(11, 37, 69, 0.08);
+}
+
+html[data-ui-mode="bank_v3"] .bios-btn-ghost {
+  background-color: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  font-weight: 600;
+  transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html[data-ui-mode="bank_v3"] .bios-btn-ghost:hover:not(:disabled) {
+  background-color: #f1f5f9;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+html[data-ui-mode="bank_v3"] .bios-btn-danger {
+  background-color: #dc2626;
+  color: #ffffff;
+  border: 1px solid #b91c1c;
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(185, 28, 28, 0.14);
+}
+
+html[data-ui-mode="bank_v3"] .bios-btn-danger:hover:not(:disabled) {
+  background-color: #b91c1c;
+  color: #ffffff;
+}
+
+html[data-ui-mode="bank_v3"] .bios-input {
+  background-color: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  transition: border-color 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html[data-ui-mode="bank_v3"] .bios-input:focus {
+  border-color: #0b5d46;
+  box-shadow: 0 0 0 3px rgba(11, 93, 70, 0.12);
+}
+
+html[data-ui-mode="bank_v3"] .bios-input::placeholder {
+  color: #64748b;
+  opacity: 0.9;
+}
+
+html[data-ui-mode="bank_v3"] .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-ui-mode="bank_v3"] .bank-hero-card {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #0b2545 0%, #10325c 62%, #0b5d46 100%);
+  color: #ffffff;
+  border-radius: 20px;
+  box-shadow: 0 10px 28px rgba(11, 37, 69, 0.18);
+}
+
+html[data-ui-mode="bank_v3"] .bank-hero-card::after {
+  content: '';
+  position: absolute;
+  inset: -40% -20%;
+  background: linear-gradient(
+    115deg,
+    transparent 35%,
+    rgba(255, 255, 255, 0.12) 48%,
+    rgba(255, 255, 255, 0.03) 54%,
+    transparent 65%
+  );
+  transform: translateX(-100%) rotate(4deg);
+  animation: bank-hero-sheen 7.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+}
+
+@keyframes bank-hero-sheen {
+  0%,
+  55% {
+    transform: translateX(-110%) rotate(4deg);
+  }
+  100% {
+    transform: translateX(110%) rotate(4deg);
+  }
+}
+
+@keyframes bank-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes bank-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes bank-pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.92) translateY(6px);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.015) translateY(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes bank-sheet-up {
+  from {
+    opacity: 0.6;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes bank-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes bank-check-draw {
+  from {
+    stroke-dashoffset: 60;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes bank-pos-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.16);
+    opacity: 0;
+  }
+}
+
+.bank-fade-up {
+  animation: bank-fade-up 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.bank-step-in {
+  animation: bank-step-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.bank-pop-in {
+  animation: bank-pop-in 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.bank-sheet-up {
+  animation: bank-sheet-up 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.bank-backdrop-in {
+  animation: bank-backdrop-in 200ms ease-out both;
+}
+
+.bank-check-draw {
+  stroke-dasharray: 60;
+  stroke-dashoffset: 60;
+  animation: bank-check-draw 460ms 120ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.bank-pos-pulse {
+  animation: bank-pos-pulse 2s ease-out infinite;
+}
+
+.bank-card-hover {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bank-card-hover:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+}
+
+.bank-card-hover:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+@keyframes bank-slide-from-right {
+  from {
+    opacity: 0.45;
+    transform: translate3d(42px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes bank-slide-from-left {
+  from {
+    opacity: 0.45;
+    transform: translate3d(-42px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.bank-slide-from-right {
+  animation: bank-slide-from-right 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bank-slide-from-left {
+  animation: bank-slide-from-left 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-ui-mode="bank_v3"] .bios-btn,
+  html[data-ui-mode="bank_v3"] .bios-btn-ghost,
+  html[data-ui-mode="bank_v3"] .bios-input,
+  .bank-card-hover {
+    transition: none;
+  }
+
+  html[data-ui-mode="bank_v3"] .bank-hero-card::after,
+  .bank-fade-up,
+  .bank-step-in,
+  .bank-pop-in,
+  .bank-sheet-up,
+  .bank-backdrop-in,
+  .bank-check-draw,
+  .bank-pos-pulse,
+  .bank-slide-from-right,
+  .bank-slide-from-left {
+    animation: none;
+  }
+
+  .bank-check-draw {
+    stroke-dashoffset: 0;
+  }
+}
